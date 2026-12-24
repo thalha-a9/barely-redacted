@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Barely Redacted, the film</title>
+<style>
+@font-face { font-family: Franklin; src: url(FRANKLIN); font-weight: 100 900; }
+@font-face { font-family: Typed; src: url(TYPED); font-weight: 400; }
+@font-face { font-family: Typed; src: url(TYPEDBOLD); font-weight: 700; }
+:root { --pink: #ffb1c8; --blue: #1a22c9; }
+* { box-sizing: border-box; margin: 0; }
+body { width: 100vw; height: 100vh; overflow: hidden; background: var(--pink); color: #000; font-family: Franklin; }
+#stage, .full { position: absolute; inset: 0; overflow: hidden; }
+#lens { position: absolute; inset: 0; perspective: 2200px; }
+#world, .flat { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+.sheet { position: absolute; left: 0; top: 0; width: 720px; height: 930px; background: #fff; }
+.type { font: 26px/50px Typed; white-space: pre; position: absolute; left: 34px; }
+.type.b { font-weight: 700; }
+.blue { color: var(--blue); font-weight: 700; }
+.bar { position: absolute; transform-style: preserve-3d; }
+.bar b { position: absolute; background: #000; }
+.say { position: absolute; font-weight: 900; line-height: .92; letter-spacing: -.04em; }
+.say span { display: block; overflow: hidden; padding: .06em .25em .14em 0; margin-bottom: -.12em; }
+.say i { display: block; font-style: normal; white-space: nowrap; padding-right: .2em; }
+#cursor { position: absolute; left: 0; top: 0; width: 54px; }
+.tag { position: absolute; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+.mid { position: absolute; left: 50%; top: 50%; white-space: nowrap; font-weight: 900; letter-spacing: -.045em; line-height: .9; }
+</style></head><body>
+<div id="stage">
+  <div id="air" class="full"></div>
+  <div id="lens"><div id="world"></div></div>
+  <div id="over" class="full" style="overflow:visible"></div>
+</div>
+<script>
+{
+// Everything on screen is a function of time, so each frame can be drawn by itself.
+const W = innerWidth, H = innerHeight, tall = H > W, U = tall ? W / 1080 : H / 1080;
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const part = (t, a, b) => clamp((t - a) / (b - a));
+const mix = (a, b, k) => a + (b - a) * k;
+const out = (k) => 1 - (1 - k) ** 4, into = (k) => k ** 3, both = (k) => (k < .5 ? 8 * k ** 4 : 1 - (-2 * k + 2) ** 4 / 2);
+const hit = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2); // lands with a small overshoot
+const make = (parent, cls = "", html = "", css = "") => {
+  const e = document.createElement("div");
+  e.className = cls; e.innerHTML = html; e.style.cssText = css; parent.append(e); return e;
+};
+const show = (e, on) => { e.style.visibility = on ? "visible" : "hidden"; };
+
+// The memo. Boxes: [line, first column, words].
+const lines = ["Office of Snack Security", "Incident report 114", "", "On Tuesday at 11:42, Kevin was seen",
+  "leaving the kitchen with a fork.", "", "The birthday cake belonged to the CEO.", "Two slices are missing. One was found in",
+  "the server room, rack 4.", "", "Our witness is the office dog, Biscuit.", "", "Action: blame the printer.", "",
+  "Author of this report: unknown"];
+const secrets = [[3, 14, "11:42"], [3, 21, "Kevin"], [6, 30, "the CEO"], [8, 0, "the server room, rack 4"],
+  [10, 15, "the office dog, Biscuit"], [12, 8, "blame the printer"]];
+const CW = 15.6, LX = 34, TOP = 62, LH = 50;
+const place = ([line, col, words]) => ({ x: LX + col * CW - 5, y: TOP + line * LH + 7, w: words.length * CW + 10, h: 36 });
+
+const world = $("world"), over = $("over");
+const shade = make(world, "sheet", "", "background:#4a0a20;opacity:.42;filter:blur(22px)");
+const old = make(world, "sheet"), paper = make(world, "sheet"), words = make(world, "sheet", "", "background:none"), top_ = make(world, "sheet", "", "background:none");
+for (const s of [old, paper, words, top_, world]) s.style.transformStyle = "preserve-3d";
+
+const typed = (parent, skip) => lines.map((text, i) => {
+  let html = text;
+  if (skip) for (const [l, , w] of secrets) if (l === i) html = html.replace(w, `<span style="visibility:hidden">${w}</span>`);
+  return make(parent, `type${i ? "" : " b"}`, html, `top:${TOP + i * LH}px`);
+});
+typed(paper, true);
+const oldLines = typed(old, false);
+oldLines[14].innerHTML = 'Author of this report: <span class="blue">Kevin</span>';
+const falls = secrets.map((s) => { const { x, y, w, h } = place(s); return make(paper, "", "", `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:#000`); });
+const inks = secrets.map(([l, c, w]) => make(words, "type blue", w, `top:${TOP + l * LH}px;left:${LX + c * CW}px;transform-origin:0 60%`));
+const panes = [words, top_].map((e) => make(e, "sheet", "", "background:rgba(255,255,255,.16);border:3px solid rgba(0,0,0,.55)"));
+const DEEP = 16;
+const bars = secrets.map((s) => {
+  const { x, y, w, h } = place(s), e = make(top_, "bar", "", `left:${x}px;top:${y}px;width:${w}px;height:${h}px`);
+  const face = (css) => { const f = document.createElement("b"); f.style.cssText = css; e.append(f); };
+  face(`inset:0;transform:translateZ(${DEEP}px)`); face("inset:0");
+  face(`left:0;right:0;bottom:0;height:${DEEP}px;background:#2b2b2b;transform-origin:0 100%;transform:rotateX(-90deg)`);
+  face(`left:0;right:0;top:0;height:${DEEP}px;background:#2b2b2b;transform-origin:0 0;transform:rotateX(90deg)`);
+  face(`top:0;bottom:0;right:0;width:${DEEP}px;background:#1c1c1c;transform-origin:100% 0;transform:rotateY(90deg)`);
+  face(`top:0;bottom:0;left:0;width:${DEEP}px;background:#1c1c1c;transform-origin:0 0;transform:rotateY(-90deg)`);
+  return e;
+});
+
+// Strips and scraps of paper drift through every scene, near ones soft and large.
+const noise = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
+const drift = (parent, seed, count, colors, strength = 1) => {
+  const light = make(parent, "", "", `position:absolute;left:-50%;top:-50%;width:200%;height:200%;background:radial-gradient(closest-side, rgba(255,255,255,${.55 * strength}), rgba(255,255,255,0) 62%)`);
+  const bits = Array.from({ length: count }, (_, i) => {
+    const n = (k) => noise(seed * 31 + i * 7 + k), depth = n(1), w = mix(40, 230, depth) * (.6 + n(2)) * U, strip = n(3) > .35, light = strip ? colors[i % colors.length] : colors[1];
+    const e = make(parent, "", "", `position:absolute;left:0;top:0;width:${w}px;height:${strip ? 20 * U * (.5 + depth) : w * 1.25}px;background:${light};opacity:${mix(.16, .5, depth) * strength};filter:blur(${Math.abs(depth - .45) * 11 * U}px)`);
+    return { e, n, depth };
+  });
+  return (t) => {
+    light.style.transform = `translate(${Math.sin(t * .5 + seed) * 22}%,${Math.cos(t * .38 + seed) * 16}%)`;
+    for (const { e, n, depth } of bits) {
+      const speed = mix(18, 90, depth) * U, span = H + 500 * U;
+      const y = ((n(4) * span - t * speed) % span + span) % span - 250 * U;
+      const x = n(5) * W * 1.1 - W * .05 + Math.sin(t * (.5 + n(6)) + n(7) * 6) * 60 * U;
+      e.style.transform = `translate(${x}px,${y}px) perspective(${900 * U}px) rotateZ(${n(8) * 360 + t * (n(9) - .5) * 50}deg) rotateX(${t * (20 + n(10) * 45) + n(11) * 360}deg) rotateY(${Math.sin(t + n(12) * 6) * 50}deg)`;
+    }
+  };
+};
+const airs = [[drift($("air"), 1, 26, ["#000", "#fff", "#000", "#fff7fa"]), 0, 99]];
+
+// Captions: each line rises out of its own slot and leaves the same way.
+const caption = (rows, a, b, { size = tall ? 128 : 112, color = "#000", x, y } = {}) => {
+  const e = make(over, "say", rows.map((r) => `<span><i>${r}</i></span>`).join(""),
+    `font-size:${size * U}px;color:${color};left:${(x ?? (tall ? .07 : .055)) * W}px;top:${(y ?? (tall ? .075 : .5)) * H}px;${tall || y !== undefined ? "" : "transform:translateY(-50%)"}`);
+  const parts = [...e.querySelectorAll("i")];
+  return (t) => {
+    show(e, t >= a && t < b);
+    parts.forEach((p, i) => {
+      const inn = out(part(t, a + i * .09, a + .45 + i * .09)), gone = into(part(t, b - .28 + i * .03, b));
+      p.style.transform = `translateY(${(1 - inn) * 115 - gone * 115}%)`;
+    });
+  };
+};
+const captions = [
+  caption(["They drew", "a black box", "over it."], 4.1, 7.0),
+  caption(["Now select it.", "Copy.", "Paste."], 8.0, 10.5),
+  caption(["What you see"], 16.4, 18.1, { y: tall ? .075 : .08 }),
+  caption(["What the", "file says"], 18.1, 19.9, { y: tall ? .075 : .08 }),
+  caption(["Make a copy", "with nothing", "underneath."], 24.2, 27.6, { size: 112 }),
+];
+
+// Opening words, printed on the black box that fills the screen.
+const lid = make(over, "full", "", "background:#000");
+const specks = make(lid, "full"), dust = drift(specks, 12, 18, ["#fff", "#ffb1c8"], .4);
+const first = make(lid, "mid", "You cannot read this.", `color:#fff;font-size:${(tall ? 92 : 150) * U}px`);
+
+// Copy and paste.
+const cursor = make(over, "", '<svg viewBox="0 0 27 40" width="54"><path d="M2 2v30l7-6 5 12 6-3-5-11h10z" fill="#fff" stroke="#000" stroke-width="2.4"/></svg>', "position:absolute;left:0;top:0");
+const pick = make(paper, "", "", "position:absolute;background:#1a22c9;opacity:.35");
+const note = make(over, "", "", `position:absolute;background:#fff;width:${(tall ? 760 : 700) * U}px;height:${230 * U}px;padding:${52 * U}px;box-shadow:0 ${26 * U}px ${80 * U}px rgba(50,0,20,.45)`);
+const pasted = make(note, "", "Kevin", `font:700 ${110 * U}px/1 Typed;color:var(--blue)`);
+const caret = make(note, "", "", `position:absolute;left:${52 * U}px;top:${50 * U}px;width:${6 * U}px;height:${110 * U}px;background:#000`);
+
+// Title.
+const title = make(over, "full", "", "background:var(--pink)");
+airs.push([drift(title, 2, 24, ["#000", "#fff"]), 14.4, 16.1]);
+const name = make(title, "mid", `Barely<br><span style="position:relative;color:var(--blue)">redacted</span>`, `font-size:${(tall ? 250 : 330) * U}px`);
+const cover = make(name.lastChild, "", "", "position:absolute;left:-.03em;right:-.05em;top:.14em;bottom:-.02em;background:#000;transform-origin:0 100%");
+
+// Labels on the pulled-apart layers.
+const layers = [[top_, "The boxes"], [words, "The words, still there"], [paper, "The page"], [old, "An older version, too"]].map(([sheet, text]) => {
+  const pin = make(sheet, "", "", `position:absolute;width:1px;height:1px;${tall ? "left:0;top:930px" : "left:720px;top:930px"}`);
+  return { pin, tag: make(over, "tag", text, `font-size:${(tall ? 44 : 42) * U}px`), rule: make(over, "", "", "position:absolute;background:#000;height:3px;transform-origin:0 50%") };
+});
+
+// Four quick ones.
+const quick = [
+  ["#000", "#fff"], ["#fff", "#1a22c9"], ["#ffb1c8", "#000"], ["#1a22c9", "#fff"],
+].map(([bg, ink]) => make(over, "full", "", `background:${bg};color:${ink}`));
+quick.forEach((q, i) => airs.push([drift(q, 3 + i, 16, [["#fff", "#ffb1c8"], ["#1a22c9", "#ffb1c8"], ["#000", "#fff"], ["#fff", "#000"]][i], [.45, .5, .8, .5][i]), 20 + i, 21.1 + i]));
+const big = (tall ? 170 : 250) * U;
+const q0 = make(quick[0], "mid", "Black boxes.", `font-size:${big}px`), q0bar = make(quick[0], "", "", "position:absolute;background:#ffb1c8");
+const q1 = make(quick[1], "mid", "White text.", `font-size:${big}px`);
+const q2 = [0, 1, 2].map((i) => make(quick[2], "mid", "Hidden layers.", `font-size:${(tall ? 150 : 230) * U}px;color:${["#1a22c9", "#fff", "#000"][i]}`));
+const q3a = make(quick[3], "mid", "Author: unknown", `font-size:${(tall ? 130 : 220) * U}px`), q3b = make(quick[3], "mid", "Author: Kevin", `font-size:${(tall ? 130 : 220) * U}px`);
+const q3cap = make(quick[3], "mid", "Older versions, still inside.", `font-size:${(tall ? 62 : 84) * U}px;letter-spacing:-.02em;top:${tall ? 62 : 70}%`);
+
+const flash = make(over, "full", "", "background:#fff");
+const count = make(over, "tag", "", `font-size:${(tall ? 78 : 72) * U}px;color:var(--blue);font-weight:900`);
+
+const night = make($("stage"), "full", "", "background:#000");
+
+// End.
+const end = make(over, "full", "", "background:var(--pink)");
+airs.push([drift(end, 8, 26, ["#000", "#fff"]), 27.9, 99]);
+const endName = make(end, "mid", `Barely <span style="position:relative;color:var(--blue)">redacted</span>`, `font-size:${(tall ? 134 : 230) * U}px;top:${tall ? 40 : 38}%`);
+const endCover = make(endName.lastChild, "", "", "position:absolute;left:-.03em;right:-.05em;top:.14em;bottom:-.02em;background:#000;transform-origin:0 100%");
+const endLines = ["See what your black boxes fail to hide.", "Free. Open source.", "Your file stays on your device."].map((s, i) =>
+  make(end, "mid", s, `font-size:${(tall ? 54 : 58) * U}px;font-weight:${i ? 600 : 800};letter-spacing:-.02em;top:${(tall ? 51 : 58) + i * (tall ? 4 : 7.5)}%`));
+
+const center = (e, more = "") => { e.style.transform = `translate(-50%,-50%) ${more}`; };
+
+// Camera keys: time, focus on the sheet, zoom, turns, and where the focus sits on screen.
+const R = tall ? [.5, .635] : [.71, .5], C = [.5, .5], K = place(secrets[1]), L = place(secrets[3]);
+const full = tall ? 1.22 : .98;
+const keys = [
+  { t: 0, x: L.x + L.w / 2, y: L.y + L.h / 2, z: 62, a: 0, b: 0, c: 0, at: C },
+  { t: 1.9, x: L.x + L.w / 2, y: L.y + L.h / 2, z: 50, a: 0, b: 0, c: 0, at: C },
+  { t: 4, x: 360, y: 465, z: full, a: 24, b: -18, c: 7, at: R },
+  { t: 7, x: 360, y: 465, z: full * 1.05, a: 14, b: 14, c: -4, at: R },
+  { t: 8, x: K.x + 20, y: K.y + 40, z: full * (tall ? 1.7 : 1.5), a: 0, b: 0, c: 0, at: tall ? [.5, .59] : [.74, .4] },
+  { t: 10.5, x: K.x + 20, y: K.y + 40, z: full * (tall ? 1.78 : 1.56), a: 0, b: 0, c: 0, at: tall ? [.5, .6] : [.745, .4] },
+  { t: 11.7, x: 360, y: 465, z: full * 1.1, a: 30, b: 0, c: 0, at: C },
+  { t: 12, x: 360, y: 465, z: full * 1.08, a: 32, b: 0, c: 0, at: C },
+  { t: 14.4, x: 360, y: 480, z: full * (tall ? 1.16 : 1.3), a: 8, b: -20, c: 5, at: C },
+  { t: 16, x: 360, y: 465, z: full * .7, a: 50, b: 0, c: -30, at: tall ? [.5, .56] : [.5, .58] },
+  { t: 17, x: 360, y: 465, z: full * .66, a: 58, b: 0, c: -38, at: tall ? [.5, .56] : [.5, .58] },
+  { t: 19.6, x: 360, y: 465, z: full * .7, a: 56, b: 0, c: -46, at: tall ? [.5, .56] : [.5, .58] },
+  { t: 24, x: 360, y: 465, z: full * .8, a: 52, b: 0, c: -34, at: R },
+  { t: 25, x: 360, y: 465, z: full, a: 0, b: 0, c: 0, at: R },
+  { t: 28, x: 360, y: 465, z: full * 1.05, a: 0, b: 0, c: 0, at: R },
+];
+function camera(t) {
+  const n = Math.max(1, keys.findIndex((k) => k.t > t)), j = keys.findIndex((k) => k.t > t) < 0 ? keys.length - 1 : n;
+  const p = keys[j - 1], q = keys[j], k = part(t, p.t, q.t);
+  const wide = q.t - p.t > 2.2 && j > 2 ? k * k * (3 - 2 * k) : both(k);
+  const m = (f) => mix(p[f], q[f], wide);
+  // Pull back at a steady feel: zoom multiplies, so mix it on a log scale.
+  return { x: m("x"), y: m("y"), z: Math.exp(mix(Math.log(p.z), Math.log(q.z), wide)), a: m("a"), b: m("b"), c: m("c"),
+    sx: mix(p.at[0], q.at[0], wide) * W, sy: mix(p.at[1], q.at[1], wide) * H };
+}
+
+const LEAVE = [12, 12.25, 12.5, 12.75, 13, 13.5]; // each box goes on a drum hit
+const HITS = [...LEAVE, 14.5, 16, 24.5, 31];
+
+window.render = (t) => {
+  const cam = camera(t), calm = t > 7.4 && t < 10.7 ? .25 : 1, live = part(t, 2.4, 4) * calm;
+  cam.a += Math.sin(t * 1.3) * 2.2 * live; cam.b += Math.sin(t * .97 + 1) * 2.6 * live; cam.c += Math.sin(t * .8 + 2) * 1.1 * live;
+  cam.sy += Math.sin(t * 1.7) * 9 * U * live;
+  const shake = HITS.reduce((s, h) => s + (t >= h && t < h + .35 ? (1 - (t - h) / .35) ** 2 * Math.sin((t - h) * 75) : 0), 0);
+  const inWorld = (t >= 2.38 && t < 14.55) || (t >= 15.98 && t < 20) || (t >= 24 && t < 28);
+  show($("lens"), inWorld);
+  // Very large zooms are slow to draw, and there is nothing but black to see.
+  const zoom = Math.min(cam.z, 26);
+  world.style.transform = `translate(${cam.sx}px,${cam.sy + shake * 7 * U}px) scale3d(${zoom * U},${zoom * U},${zoom * U}) rotateX(${cam.a}deg) rotateY(${cam.b}deg) rotateZ(${cam.c}deg) translate3d(${-cam.x}px,${-cam.y}px,0)`;
+
+  // How far apart the layers are.
+  const open = t < 20 ? both(part(t, 16, 17.2)) : 1 - into(part(t, 24, 24.5));
+  const gap = (tall ? 270 : 215) * open, late = t >= 24;
+  old.style.transform = `translateZ(${-gap}px)`; show(old, inWorld && open > .001);
+  words.style.transform = `translateZ(${gap + .6}px)`;
+  top_.style.transform = `translateZ(${gap * 2 + 1.2}px)`;
+  panes.forEach((e) => { e.style.opacity = open; show(e, inWorld && open > .01); });
+  shade.style.transform = `translate3d(${16 + cam.b * .8}px,${30 + Math.sin(t * 1.7) * 6}px,${-gap - 6}px)`; show(shade, inWorld && open < .02);
+
+  bars.forEach((e, i) => {
+    let css = "", on = true;
+    if (t >= LEAVE[i] && t < 15.98) {
+      const s = t - LEAVE[i], k = clamp(s / .95), side = i % 2 ? 1 : -1, o = out(k);
+      css = `translate3d(${side * 420 * o * (.4 + k)}px,${-260 * o + 900 * k ** 3}px,${1250 * o * (.25 + k * .75)}px) rotateZ(${side * 70 * k}deg) rotateX(${-250 * k}deg) rotateY(${side * 90 * k}deg)`;
+      on = s < .95;
+    }
+    if (late && i === 1) { // someone tries to lift it, and it holds
+      const k = part(t, 26.2, 26.9);
+      css = `rotateZ(${Math.sin(k * Math.PI * 5) * -3 * (1 - k)}deg)`;
+    }
+    e.style.transform = css; e.style.transformOrigin = i % 2 ? "0 100% 0" : "100% 100% 0";
+    show(e, inWorld && on);
+    const up = out(part(t, LEAVE[i], LEAVE[i] + .7)), f = falls[i];
+    show(f, inWorld && t > LEAVE[i] && up < 1 && t < 15);
+    f.style.opacity = .4 * (1 - up); f.style.filter = `blur(${up * 26}px)`; f.style.transform = `translate(${up * 60 * (i % 2 ? 1 : -1)}px,${up * 50}px) scale(${1 + up * .4})`;
+  });
+  inks.forEach((e, i) => {
+    const k = part(t, LEAVE[i], LEAVE[i] + .3);
+    const seen = (t >= LEAVE[i] && t < 20) || (late && t < 24.5);
+    show(e, inWorld && seen);
+    const glow = t > LEAVE[i] && t < 15 ? 1 - part(t, LEAVE[i], LEAVE[i] + .8) : 0;
+    e.style.textShadow = glow ? `0 0 ${26 * glow}px rgba(26,34,201,${glow})` : "none";
+    e.style.transform = t < 15 ? `scale(${mix(1.6, 1, hit(k))})` : "";
+  });
+
+  // Opening.
+  show(lid, t < 2.6);
+  if (t < 2.6) dust(t);
+  specks.style.opacity = 1 - part(t, 2, 2.42);
+  const shut = both(part(t, 2.38, 2.6)), lb = bars[3].getBoundingClientRect();
+  lid.style.clipPath = `inset(${Math.max(0, lb.top) * shut}px ${Math.max(0, W - lb.right) * shut}px ${Math.max(0, H - lb.bottom) * shut}px ${Math.max(0, lb.left) * shut}px)`;
+  first.style.opacity = 1 - part(t, 2.2, 2.4);
+  const back = cam.z / 62;
+  first.style.clipPath = `inset(0 ${100 - part(t, .25, 1.05) * 100}% 0 0)`;
+  center(first, `scale(${back * (1 + t * .03)})`);
+
+  captions.forEach((c) => c(t));
+  for (const [move, a, b] of airs) if (t >= a && t < b) move(t);
+
+  // Copy and paste, 8 to 10.5.
+  const kx = (px) => cam.sx + (px - cam.x) * cam.z * U, ky = (py) => cam.sy + (py - cam.y) * cam.z * U;
+  const drag = both(part(t, 8.5, 9)), click = part(t, 9.5, 9.62);
+  const pasting = t >= 7.9 && t < 10.7, pull = late && t > 25.7 && t < 27.6;
+  show(pick, t >= 8.45 && t < 10.7);
+  Object.assign(pick.style, { left: `${K.x - 3}px`, top: `${K.y - 5}px`, width: `${(K.w + 6) * drag}px`, height: `${K.h + 10}px` });
+  const nx = tall ? .5 * W - 380 * U : .74 * W - 350 * U, ny = (tall ? .74 : .64) * H;
+  const rise = out(part(t, 8.9, 9.4)), fall = into(part(t, 10.45, 10.7));
+  show(note, t >= 8.9 && t < 10.7);
+  note.style.transform = `translate(${nx}px,${ny + (1 - rise) * 700 * U + fall * 900 * U}px)`;
+  show(pasted, t >= 9.75 && t < 10.7); show(caret, t >= 8.9 && t < 9.75 && Math.floor(t * 4) % 2 === 0);
+  pasted.style.transform = `scale(${mix(1.25, 1, hit(part(t, 9.75, 9.95)))})`; pasted.style.transformOrigin = "0 50%";
+  show(cursor, pasting || pull);
+  if (pasting) {
+    const from = [mix(kx(K.x) - 200 * U, kx(K.x), out(part(t, 8, 8.45))), mix(ky(K.y) + 420 * U, ky(K.y + 24), out(part(t, 8, 8.45)))];
+    const go = both(part(t, 9.05, 9.5)), x = from[0] + K.w * cam.z * U * drag, y = from[1];
+    cursor.style.transform = `translate(${mix(x, nx + 420 * U, go)}px,${mix(y, ny + 120 * U, go) + fall * 900 * U}px) scale(${U * (1.25 - .2 * Math.sin(click * Math.PI))})`;
+  } else if (pull) {
+    const k = out(part(t, 25.7, 26.2)), leave = into(part(t, 27.1, 27.6)), tug = part(t, 26.2, 26.9);
+    cursor.style.transform = `translate(${mix(W * 1.02, kx(K.x + K.w * .8), k) + leave * 500 * U}px,${mix(H * .9, ky(K.y + 22), k) - Math.abs(Math.sin(tug * Math.PI * 5)) * 26 * U * (1 - tug) + leave * 500 * U}px) scale(${U * 1.25})`;
+  }
+
+  // Title, on the drop.
+  show(title, t >= 14.5 && t < 16);
+  const slam = hit(part(t, 14.5, 14.8)), lift = part(t, 15, 15.6);
+  center(name, `translateY(${shake * 10 * U}px) scale(${mix(2.2, 1, slam) + part(t, 14.8, 16) * .05})`);
+  cover.style.transform = `translate(${lift * 1.4}em,${-out(lift) * 1.1 + lift ** 3 * 5}em) rotate(${-38 * lift}deg)`;
+  title.style.clipPath = t < 15.75 ? "none" : `inset(0 0 ${both(part(t, 15.75, 16)) * 100}% 0)`;
+
+  // Layer labels follow the real corners.
+  const named = t >= 17 && t < 19.95;
+  layers.forEach(({ pin, tag, rule }, i) => {
+    const a = 17 + i * .22, k = out(part(t, a, a + .35)), o = into(part(t, 19.7, 19.95));
+    show(tag, named && t >= a); show(rule, named && t >= a);
+    if (!named || t < a) return;
+    const p = pin.getBoundingClientRect(), long = (tall ? 46 : 90) * U;
+    const dim = t >= 18.1 && (i === 0 || i === 2) ? .25 : 1; // the two that matter stay dark
+    if (tall) {
+      const x = W * .07, y = H * .845 + i * 58 * U;
+      tag.style.left = `${x + 40 * U}px`; tag.style.top = `${y}px`;
+      Object.assign(rule.style, { left: `${x}px`, top: `${y + 10 * U}px`, width: `${24 * U * k}px`, height: `${32 * U}px`, background: ["#000", "#1a22c9", "#fff", "#fff"][i] });
+    } else {
+      Object.assign(rule.style, { left: `${p.left}px`, top: `${p.top}px`, width: `${long * k}px` });
+      tag.style.left = `${p.left + long + 14 * U}px`; tag.style.top = `${p.top - 27 * U}px`;
+    }
+    tag.style.clipPath = `inset(-10% ${100 - k * 100 + o * 100}% -10% 0)`;
+    tag.style.opacity = rule.style.opacity = dim * (1 - o);
+    tag.style.color = i === 1 || i === 3 ? "#1a22c9" : "#000";
+  });
+
+  // Four quick ones, a second each, from 20.
+  quick.forEach((q, i) => {
+    const a = 20 + i;
+    show(q, t >= a && t < a + 1.02 && t < 24);
+    q.style.clipPath = `inset(0 0 0 ${(1 - out(part(t, a, a + .22))) * 100}%)`;
+  });
+  const b = q0.getBoundingClientRect(), kb = part(t, 20.3, 20.75);
+  center(q0, `scale(${1 + part(t, 20, 21) * .05})`);
+  Object.assign(q0bar.style, { left: `${b.left - 20 * U}px`, top: `${b.top}px`, width: `${b.width + 40 * U}px`, height: `${b.height}px`,
+    transform: `translateX(${both(kb) * W * 1.1}px) rotate(${kb * 5}deg)` });
+  center(q1, `scale(${1 + part(t, 21, 22) * .05})`); q1.style.clipPath = `inset(-10% ${100 - both(part(t, 21.2, 21.7)) * 100}% -10% 0)`;
+  q2.forEach((e, i) => { const k = both(part(t, 22.2, 22.65)); center(e, `translate(${(2 - i) * -14 * U * k}px,${(1 - i) * (tall ? 190 : 230) * U * k}px)`); });
+  const turn = both(part(t, 23.25, 23.6)) * 180;
+  center(q3a, `perspective(1600px) rotateX(${-turn}deg)`); center(q3b, `perspective(1600px) rotateX(${180 - turn}deg)`);
+  show(q3a, t >= 23 && t < 24 && turn < 90); show(q3b, t >= 23 && t < 24 && turn >= 90);
+  center(q3cap); show(q3cap, t >= 23.35 && t < 24);
+
+  // The safe copy: the layers close into one picture.
+  show(flash, t >= 24.5 && t < 24.62); flash.style.opacity = 1 - part(t, 24.5, 24.62);
+  show(count, t >= 25 && t < 27.75);
+  const left = Math.round(8 * (1 - part(t, 25.1, 25.7)));
+  count.textContent = `${left} hidden ${left === 1 ? "thing" : "things"}`;
+  count.style.left = `${W * (tall ? .07 : .055)}px`; count.style.top = `${H * (tall ? .27 : .72)}px`;
+  count.style.clipPath = `inset(-10% ${100 - out(part(t, 25, 25.3)) * 100 + into(part(t, 27.5, 27.75)) * 100}% -10% 0)`;
+
+  const close = both(part(t, 33.25, 33.85)), nb = endName.lastChild.getBoundingClientRect(), near = 1 - close;
+  show(night, t >= 33);
+  night.style.clipPath = t < 33.25 ? `inset(0 100% 0 0)` : `inset(${nb.top * near}px ${(W - nb.right) * near}px ${(H - nb.bottom) * near}px ${nb.left * near}px)`;
+
+  // End. One last box lands on the name, and slides off.
+  show(end, t >= 28);
+  end.style.clipPath = `inset(${(1 - both(part(t, 28, 28.45))) * 100}% 0 0 0)`;
+  center(endName, `scale(${mix(.94, 1, out(part(t, 28.1, 28.9)))})`);
+  const down = hit(part(t, 30.85, 31.05)), off = part(t, 31.6, 32.2);
+  show(endCover, t >= 30.85 && off < 1);
+  endCover.style.transform = off > 0 ? `translate(${off * .5}em,${off ** 2 * 7}em) rotate(${off * 34}deg)` : `translateY(${(1 - down) * -5}em)`;
+  endLines.forEach((e, i) => { const k = out(part(t, 28.8 + i * .5, 29.3 + i * .5)); center(e, `translateY(${(1 - k) * 60}%)`); e.style.clipPath = `inset(-10% -2% ${(1 - k) * 100}% -2%)`; });
+};
+window.LENGTH = 34;
+render(0);
+}
+</script></body></html>

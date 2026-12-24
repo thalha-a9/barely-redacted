@@ -1,0 +1,20 @@
+{
+  "name": "barely-redacted",
+  "version": "1.0.0",
+  "private": true,
+  "description": "See what the black boxes in a PDF fail to hide. Runs in the browser, sends nothing.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node test/run.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/libre-franklin": "5.2.8",
+    "@fontsource/courier-prime": "^5.3.1",
+    "esbuild": "^0.25.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "4.10.38",
+    "playwright": "1.63.0"
+  }
+}

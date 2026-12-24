@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- MIT license. Contains PDF.js (Apache-2.0, Mozilla Foundation) and Libre Franklin (OFL-1.1). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barely redacted</title>
+<meta name="description" content="Drop in a PDF and see what its black boxes fail to hide. Nothing leaves your device.">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <h1 aria-label="Barely redacted">Barely <span class="word">redacted<i></i></span></h1>
+  <p>A black box in a PDF often hides the words from you and not from the file. Drop one in and watch the boxes come off.</p>
+  <label class="pick" tabindex="0" role="button">Choose a PDF<input id="file" type="file" accept="application/pdf,.pdf" tabindex="-1"></label>
+  <p class="quiet">Your file stays on this device. This page is blocked from sending it anywhere.</p>
+</header>
+<main>
+  <section id="pages" aria-label="Pages"></section>
+  <section id="report" aria-live="polite">
+    <h2 id="verdict">Opening the sample</h2>
+    <p id="about"></p>
+    <div id="actions" hidden>
+      <button id="toggle" type="button">Put the boxes back</button>
+      <button id="safe" type="button">Make a safe copy</button>
+      <button id="copy" type="button">Copy the list</button>
+    </div>
+    <p id="status" role="status"></p>
+    <div id="list"></div>
+  </section>
+</main>
+<footer>
+  <p>It compares what the file says with what the page shows. If the file has a letter where the picture is one flat colour, that letter is hidden. That finds text under boxes, images and layers, white text, hidden text behind scans, and older versions saved inside the file.</p>
+  <p>A clean result is not a promise. It cannot see words that were changed into shapes, and the width of a box can still give away a short name. Only check files you are allowed to read.</p>
+</footer>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
