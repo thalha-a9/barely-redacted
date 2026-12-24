@@ -2,6 +2,8 @@
 
 **Drop in a PDF. Watch the black boxes come off.**
 
+Try it: **[thalha-a9.github.io/barely-redacted](https://thalha-a9.github.io/barely-redacted/)**
+
 ![A memo with its black boxes removed and the hidden words shown in blue](docs/screenshot.png)
 
 People hide words in a PDF by drawing a black box over them. Often the words are still in the file, and
